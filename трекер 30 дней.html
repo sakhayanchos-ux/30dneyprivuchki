@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>30-дневный трекер · Сахаяна</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #F3EBD8;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      padding: 20px 16px 40px;
+      color: #1e1e2a;
+      line-height: 1.4;
+    }
+    .container { max-width: 100%; overflow-x: auto; }
+    h1 { font-size: 1.8rem; font-weight: 600; margin-bottom: 8px; color: #1e293b; }
+    .subhead { color: #5b6b7c; margin-bottom: 20px; border-left: 4px solid #C779AD; padding-left: 16px; }
+    
+    .status-panel {
+      display: flex; flex-wrap: wrap; gap: 12px 20px; background: white;
+      padding: 12px 18px; border-radius: 20px; margin-bottom: 20px; font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #D8C1ED;
+    }
+    .status-item { display: flex; align-items: baseline; gap: 6px; }
+    .status-label { font-weight: 600; color: #334155; }
+    .status-value { font-weight: 500; border-bottom: 2px dashed #C779AD; min-width: 120px; padding: 2px 6px; }
+    .progress-badge { margin-left: auto; background: #C779AD; color: white; padding: 6px 18px; border-radius: 40px; font-weight: 700; }
+    
+    .table-wrapper {
+      background: white; border-radius: 24px; padding: 4px 0;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.04); border: 1px solid #D8C1ED;
+      margin-bottom: 16px; overflow-x: auto;
+    }
+    
+    table { width: 100%; border-collapse: collapse; min-width: 2000px; font-size: 0.8rem; }
+    th { background: #D8C1ED; padding: 10px 4px; font-weight: 600; color: #1e293b; border-bottom: 2px solid #C779AD; text-align: center; }
+    td { padding: 8px 4px; border-bottom: 1px solid #F3EBD8; vertical-align: middle; text-align: center; }
+    .day-col { font-weight: 700; background: #F9F6F0; }
+    
+    input, select { padding: 5px; border: 1px solid #D8C1ED; border-radius: 10px; font-size: 0.75rem; background: white; text-align: center; }
+    input:focus, select:focus { border-color: #C779AD; outline: none; }
+    .check-col input { width: 20px; height: 20px; accent-color: #5E9001; }
+    .note-input { width: 100%; text-align: left; }
+    
+    .analysis-section {
+      background: white; border-radius: 28px; padding: 24px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.04); border: 1px solid #D8C1ED;
+      margin-top: 24px;
+    }
+    .analysis-title { font-size: 1.4rem; font-weight: 600; margin-bottom: 16px; color: #1e293b; }
+    .analysis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .analysis-item { border-bottom: 1px dashed #C779AD; padding-bottom: 8px; }
+    .analysis-label { font-size: 0.75rem; text-transform: uppercase; color: #64748b; }
+    .analysis-value { font-size: 1.2rem; font-weight: 600; color: #1e293b; }
+    .insight-text { background: #F9F6F0; padding: 14px 18px; border-radius: 20px; border-left: 6px solid #C779AD; font-weight: 500; margin-top: 16px; }
+    .footnote { margin-top: 20px; text-align: right; font-size: 1rem; font-weight: 600; color: #C779AD; }
+    .reset-btn { background: white; border: 1px solid #C779AD; padding: 6px 16px; border-radius: 30px; font-size: 0.8rem; color: #C779AD; cursor: pointer; font-weight: 500; }
+    .reset-btn:hover { background: #C779AD; color: white; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <h1>📋 30-ДНЕВНЫЙ ТРЕКЕР · САХАЯНА</h1>
+    <button class="reset-btn" id="clearBtn">🗑️ Сбросить</button>
+  </div>
+  <div class="subhead">Здоровье · Привычки · Бизнес</div>
+
+  <div class="status-panel">
+    <div class="status-item"><span class="status-label">📌 Имя:</span><span class="status-value" id="nameField" contenteditable="true">Сахаяна</span></div>
+    <div class="status-item"><span class="status-label">💼 Статус:</span><span class="status-value" id="statusField" contenteditable="true">Супервайзер</span></div>
+    <div class="status-item"><span class="status-label">📅 Старт:</span><span class="status-value" id="startField" contenteditable="true"></span></div>
+    <div class="progress-badge">🔥 Заполнено: <span id="dayCounter">0</span>/30</div>
+  </div>
+
+  <div id="tableContainer"></div>
+
+  <div class="analysis-section">
+    <div class="analysis-title">📊 ИТОГИ ЗА 30 ДНЕЙ</div>
+    <div class="analysis-grid" id="analysisGrid"></div>
+    <div class="insight-text" id="insightMessage">Заполняй трекер, чтобы увидеть анализ</div>
+    <div class="footnote">Разбогатей 🚀</div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    const STORAGE_KEY = 'sahayana_health_tracker_v3';
+    const DAYS = 30;
+    
+    let data = [];
+    
+    function initData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if(saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if(parsed.days && parsed.days.length === DAYS) data = parsed.days;
+          if(parsed.name) document.getElementById('nameField').innerText = parsed.name;
+          if(parsed.status) document.getElementById('statusField').innerText = parsed.status;
+          if(parsed.start) document.getElementById('startField').innerText = parsed.start;
+        } catch(e){}
+      }
+      if(!data.length) {
+        for(let i=0; i<DAYS; i++) {
+          data.push({ water: '', breakfast: false, protein: '', dinner: false, noalco: false, steps: '', sleep: '', weight: '', vitamins: false, income: '', invites: '', youtube: false, mood: '😊', note: '' });
+        }
+      }
+    }
+
+    function saveAll() {
+      const obj = {
+        days: data,
+        name: document.getElementById('nameField').innerText,
+        status: document.getElementById('statusField').innerText,
+        start: document.getElementById('startField').innerText
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    }
+
+    function renderTable() {
+      let html = `<div class="table-wrapper"><table>`;
+      html += `<thead><tr><th>День</th><th>💧Вода</th><th>🌅Завтрак</th><th>💪Белок</th><th>🌙Вечер</th><th>🚫Анти</th><th>⚡Шаги</th><th>💤Сон</th><th>⚖️Вес</th><th>💊Вит</th><th>💰Доход</th><th>👥Пригл</th><th>🎬Ютуб</th><th>😊Настр</th><th>📝Заметка / Вывод</th></tr></thead><tbody>`;
+      
+      for(let i=0; i<DAYS; i++) {
+        const d = data[i];
+        html += `<tr>`;
+        html += `<td class="day-col">${i+1}</td>`;
+        html += `<td><input type="number" min="0" step="0.1" class="water-inp" data-day="${i}" value="${d.water}" placeholder="0" style="width:60px;"></td>`;
+        html += `<td class="check-col"><input type="checkbox" class="breakfast-inp" data-day="${i}" ${d.breakfast ? 'checked' : ''}></td>`;
+        html += `<td><input type="number" min="0" class="protein-inp" data-day="${i}" value="${d.protein}" placeholder="0" style="width:60px;"></td>`;
+        html += `<td class="check-col"><input type="checkbox" class="dinner-inp" data-day="${i}" ${d.dinner ? 'checked' : ''}></td>`;
+        html += `<td class="check-col"><input type="checkbox" class="noalco-inp" data-day="${i}" ${d.noalco ? 'checked' : ''}></td>`;
+        html += `<td><input type="number" min="0" class="steps-inp" data-day="${i}" value="${d.steps}" placeholder="0" style="width:70px;"></td>`;
+        html += `<td><input type="text" class="sleep-inp" data-day="${i}" value="${d.sleep}" placeholder="7:30" style="width:60px;"></td>`;
+        html += `<td><input type="number" min="0" step="0.1" class="weight-inp" data-day="${i}" value="${d.weight}" placeholder="0" style="width:60px;"></td>`;
+        html += `<td class="check-col"><input type="checkbox" class="vitamins-inp" data-day="${i}" ${d.vitamins ? 'checked' : ''}></td>`;
+        html += `<td><input type="number" min="0" class="income-inp" data-day="${i}" value="${d.income}" placeholder="0" style="width:80px;"></td>`;
+        html += `<td><input type="number" min="0" class="invites-inp" data-day="${i}" value="${d.invites}" placeholder="0" style="width:60px;"></td>`;
+        html += `<td class="check-col"><input type="checkbox" class="youtube-inp" data-day="${i}" ${d.youtube ? 'checked' : ''}></td>`;
+        html += `<td><select class="mood-inp" data-day="${i}" style="width:60px;"><option value="😊" ${d.mood==='😊'?'selected':''}>😊</option><option value="😐" ${d.mood==='😐'?'selected':''}>😐</option><option value="😔" ${d.mood==='😔'?'selected':''}>😔</option></select></td>`;
+        html += `<td><input type="text" class="note-inp" data-day="${i}" value="${d.note}" placeholder="Что съела / убрать / вывод" style="width:180px;"></td>`;
+        html += `</tr>`;
+      }
+      html += `</tbody></table></div>`;
+      document.getElementById('tableContainer').innerHTML = html;
+      updateDayCounter();
+      updateAnalysis();
+    }
+
+    function updateDayCounter() {
+      let filled = 0;
+      data.forEach(d => {
+        let count = 0;
+        if (Number(d.water) > 0) count++;
+        if (d.breakfast) count++;
+        if (Number(d.protein) > 0) count++;
+        if (d.dinner) count++;
+        if (d.noalco) count++;
+        if (Number(d.steps) > 0) count++;
+        if (d.sleep && d.sleep.trim() !== '') count++;
+        if (Number(d.weight) > 0) count++;
+        if (d.vitamins) count++;
+        if (Number(d.income) > 0) count++;
+        if (Number(d.invites) > 0) count++;
+        if (d.youtube) count++;
+        if (d.note && d.note.trim() !== '') count++;
+        if (count >= 3) filled++;
+      });
+      document.getElementById('dayCounter').innerText = filled;
+    }
+
+    function parseSleep(s) {
+      if(!s) return 0;
+      const parts = s.split(':');
+      if(parts.length === 2) return parseFloat(parts[0]) + parseFloat(parts[1])/60;
+      return parseFloat(s) || 0;
+    }
+
+    function updateAnalysis() {
+      let totalWater = 0, totalProtein = 0, totalSteps = 0, totalIncome = 0, totalInvites = 0, totalSleep = 0, sleepCount = 0;
+      let daysNoAlco = 0, daysBreakfast = 0, daysDinner = 0, daysVitamins = 0, daysYoutube = 0;
+      let weights = [], moods = { '😊': 0, '😐': 0, '😔': 0 };
+      
+      data.forEach(d => {
+        totalWater += Number(d.water) || 0;
+        totalProtein += Number(d.protein) || 0;
+        totalSteps += Number(d.steps) || 0;
+        totalIncome += Number(d.income) || 0;
+        totalInvites += Number(d.invites) || 0;
+        const sleepVal = parseSleep(d.sleep);
+        if(sleepVal > 0) { totalSleep += sleepVal; sleepCount++; }
+        if(d.noalco) daysNoAlco++;
+        if(d.breakfast) daysBreakfast++;
+        if(d.dinner) daysDinner++;
+        if(d.vitamins) daysVitamins++;
+        if(d.youtube) daysYoutube++;
+        if(d.weight) weights.push(Number(d.weight));
+        moods[d.mood]++;
+      });
+      
+      const avgWater = (totalWater / DAYS).toFixed(1);
+      const avgProtein = Math.round(totalProtein / DAYS);
+      const avgSteps = Math.round(totalSteps / DAYS);
+      const avgSleep = sleepCount ? (totalSleep / sleepCount).toFixed(1) : '—';
+      const avgIncome = Math.round(totalIncome / DAYS);
+      const avgInvites = (totalInvites / DAYS).toFixed(1);
+      
+      let weightStart = weights.length ? weights[0].toFixed(1) : '—';
+      let weightEnd = weights.length ? weights[weights.length-1].toFixed(1) : '—';
+      let weightChange = weights.length > 1 ? (weights[weights.length-1] - weights[0]).toFixed(1) : '0';
+      let topMood = Object.entries(moods).sort((a,b) => b[1]-a[1])[0][0];
+      
+      const grid = document.getElementById('analysisGrid');
+      grid.innerHTML = `
+        <div class="analysis-item"><div class="analysis-label">💧 Вода (всего / ср)</div><div class="analysis-value">${totalWater.toFixed(1)} л / ${avgWater} л</div></div>
+        <div class="analysis-item"><div class="analysis-label">💪 Белок (всего / ср)</div><div class="analysis-value">${totalProtein} г / ${avgProtein} г</div></div>
+        <div class="analysis-item"><div class="analysis-label">⚡ Шаги (всего / ср)</div><div class="analysis-value">${totalSteps} / ${avgSteps}</div></div>
+        <div class="analysis-item"><div class="analysis-label">💤 Сон (среднее)</div><div class="analysis-value">${avgSleep} ч</div></div>
+        <div class="analysis-item"><div class="analysis-label">💰 Доход (всего / ср)</div><div class="analysis-value">${totalIncome} ₽ / ${avgIncome} ₽</div></div>
+        <div class="analysis-item"><div class="analysis-label">👥 Пригл (всего / ср)</div><div class="analysis-value">${totalInvites} / ${avgInvites}</div></div>
+        <div class="analysis-item"><div class="analysis-label">⚖️ Вес (с/до)</div><div class="analysis-value">${weightStart} → ${weightEnd} (${weightChange>0?'+':''}${weightChange})</div></div>
+        <div class="analysis-item"><div class="analysis-label">🚫 Без алкоголя</div><div class="analysis-value">${daysNoAlco}/30</div></div>
+        <div class="analysis-item"><div class="analysis-label">🌅 Завтрак</div><div class="analysis-value">${daysBreakfast}/30</div></div>
+        <div class="analysis-item"><div class="analysis-label">🌙 Вечерний</div><div class="analysis-value">${daysDinner}/30</div></div>
+        <div class="analysis-item"><div class="analysis-label">💊 Витамины</div><div class="analysis-value">${daysVitamins}/30</div></div>
+        <div class="analysis-item"><div class="analysis-label">🎬 YouTube</div><div class="analysis-value">${daysYoutube}/30</div></div>
+        <div class="analysis-item"><div class="analysis-label">😊 Настроение</div><div class="analysis-value">${topMood}</div></div>
+      `;
+      
+      let insight = `За 30 дней: вода ${totalWater.toFixed(1)}л, белок ${totalProtein}г, доход ${totalIncome}₽. `;
+      if(daysBreakfast > 20 && daysDinner > 20) insight += 'Отлично держишь ритуалы! ';
+      if(daysYoutube > 15) insight += 'Обучение регулярное — это даёт рост. ';
+      if(totalInvites > 50) insight += 'Активно приглашаешь людей — доход растёт. ';
+      if(weightChange < 0) insight += 'Вес снижается — ты в минусе! ';
+      document.getElementById('insightMessage').innerText = insight;
+    }
+
+    function attachEvents() {
+      document.addEventListener('input', (e) => {
+        const t = e.target;
+        const day = t.dataset.day;
+        if(day === undefined) return;
+        const d = data[day];
+        if(t.classList.contains('water-inp')) d.water = t.value;
+        else if(t.classList.contains('breakfast-inp')) d.breakfast = t.checked;
+        else if(t.classList.contains('protein-inp')) d.protein = t.value;
+        else if(t.classList.contains('dinner-inp')) d.dinner = t.checked;
+        else if(t.classList.contains('noalco-inp')) d.noalco = t.checked;
+        else if(t.classList.contains('steps-inp')) d.steps = t.value;
+        else if(t.classList.contains('sleep-inp')) d.sleep = t.value;
+        else if(t.classList.contains('weight-inp')) d.weight = t.value;
+        else if(t.classList.contains('vitamins-inp')) d.vitamins = t.checked;
+        else if(t.classList.contains('income-inp')) d.income = t.value;
+        else if(t.classList.contains('invites-inp')) d.invites = t.value;
+        else if(t.classList.contains('youtube-inp')) d.youtube = t.checked;
+        else if(t.classList.contains('mood-inp')) d.mood = t.value;
+        else if(t.classList.contains('note-inp')) d.note = t.value;
+        saveAll(); updateDayCounter(); updateAnalysis();
+      });
+      document.querySelectorAll('[contenteditable]').forEach(el => el.addEventListener('input', saveAll));
+      document.getElementById('clearBtn').addEventListener('click', ()=>{
+        if(confirm('Сбросить все данные?')){ localStorage.removeItem(STORAGE_KEY); location.reload(); }
+      });
+    }
+
+    initData();
+    renderTable();
+    attachEvents();
+  })();
+</script>
+</body>
+</html>
